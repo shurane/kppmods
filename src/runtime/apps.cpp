@@ -12,6 +12,28 @@
 namespace kppmods {
 namespace fs = std::filesystem;
 
+namespace {
+std::string findAppIcon(const fs::path &script) {
+    std::error_code error;
+    for (const char *extension : {".png", ".svg"}) {
+        auto image = script;
+        image.replace_extension(extension);
+        if (fs::is_regular_file(image, error)) {
+            return "file://" + image.string();
+        }
+    }
+
+    const auto sidecar = fs::path(script.string() + ".sdr");
+    for (const char *extension : {".png", ".jpg", ".jpeg", ".svg", ".gif"}) {
+        const auto image = sidecar / (std::string("icon") + extension);
+        if (fs::is_regular_file(image, error)) {
+            return "file://" + image.string();
+        }
+    }
+    return {};
+}
+} // namespace
+
 Json installedApps() {
     boost::json::array result;
     for (const char *directory : {"/mnt/us/documents", "/mnt/us/applications"}) {
@@ -44,15 +66,7 @@ Json installedApps() {
                 }
                 break;
             }
-            std::string icon;
-            for (const char *extension : {".png", ".svg"}) {
-                auto image = path;
-                image.replace_extension(extension);
-                if (fs::is_regular_file(image, typeError)) {
-                    icon = "file://" + image.string();
-                    break;
-                }
-            }
+            const auto icon = findAppIcon(path);
             result.push_back(boost::json::object{{"id", path.string()},
                                                  {"script", path.string()},
                                                  {"title", title},
